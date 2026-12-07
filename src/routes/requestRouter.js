@@ -1,8 +1,13 @@
 const express = require("express");
 const requestRouter = express.Router();
+
 const { userAuth } = require("../middlewares/auth");
 const ConnectionRequest = require("../models/connectionRequest");
 const User = require("../models/user");
+
+// --------------------------------------------------
+// SEND CONNECTION REQUEST
+// --------------------------------------------------
 
 requestRouter.post(
   "/request/send/:status/:toUserId",
@@ -13,9 +18,9 @@ requestRouter.post(
       const toUserId = req.params.toUserId;
       const status = req.params.status;
 
-      // Validate allowed status
       const allowedStatus = ["interested", "ignored"];
 
+      // Validate status
       if (!allowedStatus.includes(status)) {
         return res.status(400).json({
           message: `Invalid status type: ${status}`,
@@ -29,7 +34,7 @@ requestRouter.post(
         });
       }
 
-      // Check whether the recipient exists
+      // Check whether receiver exists
       const toUser = await User.findById(toUserId);
 
       if (!toUser) {
@@ -38,7 +43,7 @@ requestRouter.post(
         });
       }
 
-      // Check for an existing request in either direction
+      // Check existing connection request in both directions
       const existingConnectionRequest = await ConnectionRequest.findOne({
         $or: [
           { fromUserId, toUserId },
@@ -52,7 +57,7 @@ requestRouter.post(
         });
       }
 
-      // Create a new connection request
+      // Create new connection request
       const connectionRequest = new ConnectionRequest({
         fromUserId,
         toUserId,
@@ -68,6 +73,57 @@ requestRouter.post(
     } catch (error) {
       return res.status(400).json({
         message: `Invalid error: ${error.message}`,
+      });
+    }
+  },
+);
+
+// --------------------------------------------------
+// REVIEW CONNECTION REQUEST (ACCEPT / REJECT)
+// --------------------------------------------------
+
+requestRouter.post(
+  "/request/review/:status/:requestId",
+  userAuth,
+  async (req, res) => {
+    try {
+      const loggedInUser = req.user;
+      const { status, requestId } = req.params;
+
+      const allowedStatus = ["accepted", "rejected"];
+
+      // Validate status
+      if (!allowedStatus.includes(status)) {
+        return res.status(400).json({
+          message: `Invalid status: ${status}`,
+        });
+      }
+
+      // Find request received by the logged-in user
+      const connectionRequest = await ConnectionRequest.findOne({
+        _id: requestId,
+        toUserId: loggedInUser._id,
+        status: "interested",
+      });
+
+      if (!connectionRequest) {
+        return res.status(404).json({
+          message: "Connection request not found!",
+        });
+      }
+
+      // Update request status
+      connectionRequest.status = status;
+
+      const data = await connectionRequest.save();
+
+      return res.status(200).json({
+        message: `Connection request ${status} successfully`,
+        data,
+      });
+    } catch (error) {
+      return res.status(400).json({
+        message: `ERROR: ${error.message}`,
       });
     }
   },
