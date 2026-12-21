@@ -5,7 +5,7 @@ const express = require("express");
 const cookieParser = require("cookie-parser");
 
 const connectDB = require("./config/database");
-
+const cors = require("cors");
 const authRouter = require("./routes/authRouter");
 const profileRouter = require("./routes/profileRouter");
 const requestRouter = require("./routes/requestRouter");
@@ -19,6 +19,13 @@ const app = express();
 
 // Parse JSON request body
 app.use(express.json());
+
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL,
+    credentials: true,
+  }),
+);
 
 // Parse cookies
 app.use(cookieParser());
