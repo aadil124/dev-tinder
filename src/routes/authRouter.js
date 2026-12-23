@@ -138,6 +138,7 @@ authRouter.post("/auth/login", async (req, res) => {
 
     return res.status(200).json({
       message: "Login successful",
+      user: user,
     });
   } catch (error) {
     console.error("Login error:", error);
